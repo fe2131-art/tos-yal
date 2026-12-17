@@ -1,0 +1,80 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # yal: simple link hub (single static-compiled Go binary),
+    # packaged unmodified from the official timoreymann/yal
+    # Docker Hub image, version-pinned to the 3.0.0 tag for
+    # amd64 and arm64 (verified from the Docker Hub tag API
+    # 2026-12-17; manifest digest
+    # sha256:088d325d4c6fa541beb2d47d8c90ac45a903f723c482ffc2f3248c9e1671fac0),
+    # not latest. yal is GPL-3.0 licensed (see
+    # upstream-LICENSE.txt) and the yal name is a trademark of
+    # its owner (see the .lang, disclosed in all 26 languages).
+    # One container, one published port: only the web UI (2024
+    # inside the container) is published, at <NAS>:19508.
+    # No external database is used: links and search engines
+    # live in two JSON files inside the image (see below).
+    image: timoreymann/yal:3.0.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # NO volumes (deliberate). The server reads its two
+    # configuration files, items.json and searchEngines.json,
+    # from the image's own /app/config at startup and writes
+    # nothing to disk in serve mode, so there is no data to
+    # persist. The image ships with upstream demo links.
+    # Do NOT mount a volume over /app/config: an empty
+    # directory there makes the server fail at startup
+    # (it must read both files). There is no shell in the
+    # image, so no entrypoint script can seed files either.
+    # To use your own links, copy your items.json and
+    # searchEngines.json into the running container's
+    # /app/config (for example with docker cp) and restart
+    # the app; icons may be local image paths (under
+    # /app/images or /app/icons) or web addresses, but a
+    # web-address icon is fetched by the server at every
+    # startup. The page images (/app/images: logo, mascot,
+    # background, favicon) stay inside the image.
+    # Web UI only (2024 inside the container) at <NAS>:19508.
+    # There is no login and no user account: anyone on your
+    # network can view the page. Traffic is plain unencrypted
+    # HTTP, so use it only on a trusted LAN and never expose
+    # it to the internet (see the .lang, disclosed in all 26
+    # languages). This is the only published port.
+    ports:
+      - "19508:2024"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+    # user: "65532:65532" is DELIBERATE (V1 remediation) and
+    # matches the image's own user: the shipped image is
+    # built FROM scratch on distroless static-debian12:nonroot
+    # with USER nonroot, and the binary is chowned 65532:65532
+    # at build time (uid 65532 is the distroless nonroot uid;
+    # the image config's User: 'nonroot' was verified from the
+    # registry API, and the uid is to be confirmed with id at
+    # the live boot check). The explicit numeric user makes
+    # non-root execution certain. The binary needs no root-only
+    # operation: port 2024 is unprivileged, the config is
+    # read-only, and the page is rendered into memory at
+    # startup. No privileged mode, host networking or device
+    # access is needed. This non-root user is disclosed in the
+    # .lang in all 26 languages and in the submission Remarks.
+    user: "65532:65532"
+    # NO custom entrypoint (deliberate). The image is built
+    # FROM scratch on distroless: it ships no shell, so no
+    # wrapper script can run inside it. The image default
+    # ENTRYPOINT (["/app/yal"]) and CMD (["-serve"]) are used
+    # unchanged.
+    # NO healthcheck (deliberate, see AppSpec
+    # healthcheck_exemption). The image ships no HEALTHCHECK,
+    # no shell and no probe tool (no curl/wget), and the binary
+    # has no probe mode or health endpoint, so no in-container
+    # probe can exist. The server answers GET / with 200 for
+    # any path, so service start is verified by the live boot
+    # check instead (see the research record).
+
+x-app-meta:
+  web:
+    port: 19508
+    protocol: http
